@@ -30,7 +30,25 @@ function prazoPill(h){
 window.chPrazoDe = h => prazoDe(h); window.chUteisEntre = (a,b) => uteisEntre(a,b);
 const priPill = h => { const p=PRI[h.prioridade]||PRI.normal; return `<span class="pill ${p.cl}">${p.ic} ${p.n}</span>`; };
 const ordemPrazo = (a,b) => prazoDe(a)-prazoDe(b) || PRI_K.indexOf(a.prioridade)-PRI_K.indexOf(b.prioridade);
-const ctNome = c => c ? `Contrato ${c.numero} · ${(D.imoveis.find(i=>i.id===c.imovel_id)||{}).titulo||''}` : '';
+/* rótulo do contrato: número - I inquilino P proprietário - endereço */
+const primeiroNome = n => String(n||'').trim().split(/\s+/)[0] || '';
+const ctNome = c => { if(!c) return '';
+  const i = D.imoveis.find(x=>x.id===c.imovel_id) || {};
+  const quem = p => { const x=(D.partes||[]).find(k=>k.contrato_id===c.id && k.papel===p); return x ? primeiroNome(((D.pessoas||{})[x.pessoa_id]||{}).nome) : ''; };
+  const inq=quem('inquilino'), prop=quem('proprietario');
+  const pes=[inq?'I '+inq:'', prop?'P '+prop:''].filter(Boolean).join(' ');
+  const onde=String(i.endereco || i.titulo || '').trim();
+  return [c.numero, pes, onde].filter(Boolean).join(' - '); };
+/* o campo aceita digitar: número, nome do inquilino ou do proprietário, rua */
+const ctId = v => { const t=String(v||'').trim(); if(!t) return null;
+  let c = D.contratos.find(x=>ctNome(x)===t);
+  if(!c){ const n=(t.match(/^\s*(\d+)/)||[])[1]; if(n) c=D.contratos.find(x=>String(x.numero)===n); }
+  if(!c){ const b=t.toLowerCase(), h=D.contratos.filter(x=>ctNome(x).toLowerCase().includes(b)); if(h.length===1) c=h[0]; }
+  return c ? c.id : null; };
+window.ctNome = ctNome; window.ctId = ctId;
+const ctCampo = (id, sel) => { const c = sel && D.contratos.find(x=>x.id===sel);
+  return `<input id="${id}" list="${id}-lista" autocomplete="off" placeholder="Número, nome ou rua — ou deixe em branco" value="${c?esc(ctNome(c)):''}">
+    <datalist id="${id}-lista">${D.contratos.slice().sort((a,b)=>b.numero-a.numero).map(x=>`<option value="${esc(ctNome(x))}"></option>`).join('')}</datalist>`; };
 const imvNome = id => (D.imoveis.find(i=>i.id===id)||{}).titulo || '';
 const ctOpcoes = sel => D.contratos.slice().sort((a,b)=>b.numero-a.numero).map(c=>`<option value="${c.id}" ${sel===c.id?'selected':''}>${esc(ctNome(c))}</option>`).join('');
 const imvOpcoes = sel => D.imoveis.slice().sort((a,b)=>String(a.titulo).localeCompare(String(b.titulo))).map(i=>`<option value="${i.id}" ${sel===i.id?'selected':''}>${esc(i.titulo)}</option>`).join('');
@@ -86,7 +104,7 @@ chDrawer = function(h){
    <div class="sec"><h3>Status</h3><div class="row">${['aberto','atendimento','aguardando','resolvido'].map(s=>`<button class="btn sm ${h.status===s?'pri':''}" data-chst="${h.id}|${s}">${chSt(s,'equipe')[1]}</button>`).join('')}</div></div>
    ${arqSec(h)}${priSec(h)}
    <div class="sec"><h3>Vínculo e responsável</h3><form id="f-chvinc" data-ch="${h.id}" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;align-items:end">
-     <label class="f">Contrato (opcional)<select id="v-ct"><option value="">— Sem contrato —</option>${ctOpcoes(h.contrato_id)}</select></label>
+     <label class="f">Contrato (opcional)${ctCampo('v-ct', h.contrato_id)}</label>
      <label class="f">Imóvel (opcional)<select id="v-imv"><option value="">— Sem imóvel —</option>${imvOpcoes(h.imovel_id)}</select></label>
      <label class="f">Responsável<select id="v-resp"><option value="">— Ninguém —</option>${(D.equipe||[]).map(e=>`<option ${h.responsavel===e.nome?'selected':''}>${esc(e.nome)}</option>`).join('')}</select></label>
      <button class="btn" type="submit">Salvar</button></form>
@@ -108,7 +126,7 @@ modalHtml = function(){
     <div class="f full">Tipo<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">${TIPOS_INT.map((t,i)=>`<label class="btn sm chi-op"><input type="radio" name="ci-tipo" value="${esc(t)}" ${i===0?'checked':''} style="accent-color:var(--accent)"> ${esc(t)}</label>`).join('')}</div></div>
     <div class="f full">Prioridade<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px;margin-top:6px">${PRI_K.map(k=>`<label class="chi-op" style="border:1px solid var(--line);border-radius:10px;padding:8px 10px;cursor:pointer;display:block"><input type="radio" name="ci-pri" value="${k}" ${k==='normal'?'checked':''} style="accent-color:var(--accent)"> <b>${PRI[k].ic} ${PRI[k].n}</b><div class="muted" style="font-size:11.5px">${PRI[k].d} dia${PRI[k].d>1?'s':''} úte${PRI[k].d>1?'is':'il'} · ${pz(k)}</div></label>`).join('')}</div></div>
     <label class="f full">O que precisa ser feito<textarea class="ta" id="ci-txt" rows="3" placeholder="Ex.: Trocar a resistência do chuveiro do banheiro social"></textarea></label>
-    <label class="f">Vincular contrato <span class="muted" style="font-weight:500">(opcional)</span><select id="ci-ct"><option value="">— Sem contrato —</option>${ctOpcoes(m.ct||'')}</select></label>
+    <label class="f">Vincular contrato <span class="muted" style="font-weight:500">(opcional)</span>${ctCampo('ci-ct', m.ct||'')}</label>
     <label class="f">ou imóvel <span class="muted" style="font-weight:500">(opcional)</span><select id="ci-imv"><option value="">— Sem imóvel —</option>${imvOpcoes('')}</select></label>
     <label class="f">Responsável<select id="ci-resp"><option value="">— Ninguém —</option>${(D.equipe||[]).map(e=>`<option ${e.nome===S.me.nome?'selected':''}>${esc(e.nome)}</option>`).join('')}</select></label>
     <label class="f full">Título <span class="muted" style="font-weight:500">· criado sozinho, pode ajustar</span><input id="ci-tit" required maxlength="120"></label>
@@ -118,13 +136,15 @@ modalHtml = function(){
 };
 function atualizaTitulo(){
   const f=document.getElementById('f-chint'); if(!f) return; const t=f.querySelector('#ci-tit'); if(t.dataset.manual) return;
-  t.value = tituloAuto((f.querySelector('[name=ci-tipo]:checked')||{}).value, f.querySelector('#ci-ct').value, f.querySelector('#ci-imv').value, f.querySelector('#ci-txt').value);
+  t.value = tituloAuto((f.querySelector('[name=ci-tipo]:checked')||{}).value, ctId(f.querySelector('#ci-ct').value), f.querySelector('#ci-imv').value, f.querySelector('#ci-txt').value);
   f.querySelectorAll('.chi-op').forEach(l=>{ const i=l.querySelector('input'); l.style.borderColor = i.checked?'var(--accent)':''; l.style.background = i.checked?'var(--accent-soft)':''; });
 }
 const renderChi = render;
 render = function(){ renderChi.apply(this, arguments); if(S.modal && S.modal.tipo==='chint') atualizaTitulo(); };
-document.addEventListener('input', e=>{ if(!e.target.closest || !e.target.closest('#f-chint')) return; if(e.target.id==='ci-tit'){ e.target.dataset.manual = e.target.value ? '1' : ''; if(!e.target.value) atualizaTitulo(); return; } atualizaTitulo(); });
-document.addEventListener('change', e=>{ if(e.target.closest && e.target.closest('#f-chint')){ if(e.target.id==='ci-ct' && e.target.value){ const c=D.contratos.find(k=>k.id===e.target.value); if(c) document.getElementById('ci-imv').value=c.imovel_id||''; } atualizaTitulo(); } }, true);
+document.addEventListener('input', e=>{ if(!e.target.closest || !e.target.closest('#f-chint')) return;
+  if(e.target.id==='ci-ct'){ const c=D.contratos.find(k=>k.id===ctId(e.target.value)); if(c) document.getElementById('ci-imv').value=c.imovel_id||''; }
+  if(e.target.id==='ci-tit'){ e.target.dataset.manual = e.target.value ? '1' : ''; if(!e.target.value) atualizaTitulo(); return; } atualizaTitulo(); });
+document.addEventListener('change', e=>{ if(e.target.closest && e.target.closest('#f-chint')){ if(e.target.id==='ci-ct' && e.target.value){ const c=D.contratos.find(k=>k.id===ctId(e.target.value)); if(c) document.getElementById('ci-imv').value=c.imovel_id||''; } atualizaTitulo(); } }, true);
 
 document.addEventListener('click', e=>{
   const b=e.target.closest('button'); if(!b || !S.me) return;
@@ -144,9 +164,9 @@ document.addEventListener('submit', e=>{
   if(f.id==='f-chint'){ e.preventDefault(); e.stopImmediatePropagation();
     const g=s=>f.querySelector(s), tit=g('#ci-tit').value.trim(); if(!tit) return toast('Escreva o título');
     return acao(async()=>{ const r=await q(sb.rpc('equipe_chamado_interno',{p_tipo:(g('[name=ci-tipo]:checked')||{}).value||'Outro', p_titulo:tit, p_texto:g('#ci-txt').value, p_prioridade:(g('[name=ci-pri]:checked')||{}).value||'normal',
-        p_contrato:g('#ci-ct').value||null, p_imovel:g('#ci-imv').value||null, p_responsavel:g('#ci-resp').value||null}));
+        p_contrato:ctId(g('#ci-ct').value), p_imovel:g('#ci-imv').value||null, p_responsavel:g('#ci-resp').value||null}));
       S.modal=null; if(r&&r.id) S.chTeam=r.id; }, 'Chamado aberto ✓'); }
-  if(f.id==='f-chvinc'){ e.preventDefault(); e.stopImmediatePropagation(); const id=f.dataset.ch, ct=f.querySelector('#v-ct').value||null, c=ct&&D.contratos.find(k=>k.id===ct);
+  if(f.id==='f-chvinc'){ e.preventDefault(); e.stopImmediatePropagation(); const id=f.dataset.ch, ct=ctId(f.querySelector('#v-ct').value), c=ct&&D.contratos.find(k=>k.id===ct);
     return acao(async()=>{ await q(sb.from('chamados').update({contrato_id:ct, imovel_id:f.querySelector('#v-imv').value||(c&&c.imovel_id)||null, responsavel:f.querySelector('#v-resp').value||null, updated_at:new Date().toISOString()}).eq('id',id)); }, 'Vínculo salvo ✓'); }
 }, true);
 /* título editável na gaveta: salva ao sair do campo */

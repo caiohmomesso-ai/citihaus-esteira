@@ -31,7 +31,11 @@ render = function(){
   const badge = t => { const b=nav.querySelector(`[data-tab="${t}"] .tabn`); return b?Number(b.textContent)||0:0; };
   const nCh = D.chamados.filter(h=>h.status!=='resolvido' && !h.arquivado_em).length;
   const gBadge = {inicio:badge('agenda'), com:badge('captacoes'), at:nCh, cad:badge('whatsapp')};
-  const grupos=G.map(g=>Object.assign({}, g, {subs:g.subs.filter(s=>ok.has(s.t))})).filter(g=>g.subs.length);
+  const vis = s => !window.funcVisivel || window.funcVisivel(s);
+  const grupos=G.map(g=>Object.assign({}, g, {subs:g.subs.filter(s=>ok.has(s.t) && vis(s))})).filter(g=>g.subs.length);
+  /* caiu numa aba desligada: volta para a primeira que está no ar */
+  if(grupos.length && !grupos.some(g=>g.subs.some(igual))){ const s=grupos[0].subs[0];
+    if(s.t!==S.tab || (s.sec||null)!==(S.sec||null)) return irPara(s.t, s.sec); }
   const ga=grupoAtual();
   nav.innerHTML = grupos.map(g=>`<button data-navg="${g.k}" aria-pressed="${g.k===ga.k}">${g.n}${gBadge[g.k]?`<span class="tabn">${gBadge[g.k]}</span>`:''}</button>`).join('');
   const w=nav.parentElement; let sub=w.querySelector('.subnav'); if(sub) sub.remove();
