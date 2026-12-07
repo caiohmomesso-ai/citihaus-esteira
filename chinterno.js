@@ -37,7 +37,8 @@ const ctNome = c => { if(!c) return '';
   const quem = p => { const x=(D.partes||[]).find(k=>k.contrato_id===c.id && k.papel===p); return x ? primeiroNome(((D.pessoas||{})[x.pessoa_id]||{}).nome) : ''; };
   const inq=quem('inquilino'), prop=quem('proprietario');
   const pes=[inq?'I '+inq:'', prop?'P '+prop:''].filter(Boolean).join(' ');
-  const onde=String(i.endereco || i.titulo || '').trim();
+  let onde=String(i.endereco || i.titulo || '').replace(/\s*[—-]\s*CEP[\s\S]*$/i,'').trim();
+  if(onde.length>52) onde=onde.slice(0,52).trim()+'…';
   return [c.numero, pes, onde].filter(Boolean).join(' - '); };
 /* o campo aceita digitar: número, nome do inquilino ou do proprietário, rua */
 const ctId = v => { const t=String(v||'').trim(); if(!t) return null;
