@@ -1,22 +1,13 @@
 
 /* Layout: barra fixa com troca de visão · equipe = kanban horizontal + painel lateral · portal = coluna única de celular */
 :root{
-  --bg:#FAF6F3; --surface:#FFFFFF; --surface-2:#F4ECE6; --line:#E8DDD5; --fg:#2E221C; --muted:#7D6A5F;
-  --accent:#E85D24; --accent-ink:#B8410F; --accent-soft:#FDE9DF; --amber:#E99220;
-  --ok:#2C8A57; --ok-soft:#E1F3E8; --warn:#B9770B; --warn-soft:#FBF0D9; --bad:#C23A2B; --bad-soft:#FBE3DF; --info:#3867A8; --info-soft:#E3ECF8;
-  --shadow:0 10px 30px rgba(70,35,15,.14);
-  --f-display:"Sora",system-ui,sans-serif; --f-body:"Figtree",system-ui,sans-serif; --f-mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+  color-scheme:light;
+  --bg:#FFFAF4; --surface:#FFFFFF; --surface-2:#FFF0DF; --line:#F3E5D7; --fg:#3A291C; --muted:#75604F;
+  --accent:#FF7900; --accent-ink:#A84300; --accent-soft:#FFF0DF; --amber:#FF9B00; --bd:#E9CFB5;
+  --ok:#1A6641; --ok-soft:#E3F3EA; --warn:#664A00; --warn-soft:#FFF0AE; --bad:#A3211A; --bad-soft:#FBE4E2; --info:#A84300; --info-soft:#FFF0DF;
+  --shadow:0 12px 34px rgba(120,60,10,.14); --gr:linear-gradient(135deg,#FF9B00,#FF7900);
+  --f-display:"Inter",Arial,sans-serif; --f-body:"Inter",Arial,sans-serif; --f-mono:"Inter",Arial,sans-serif;
 }
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#1A1411; --surface:#231B17; --surface-2:#2D231E; --line:#3D3029; --fg:#F4EAE3; --muted:#B5A397;
-  --accent:#F1703A; --accent-ink:#FFA77C; --accent-soft:#3A2419; --amber:#F0A640;
-  --ok:#52C68A; --ok-soft:#1D3327; --warn:#EBB04A; --warn-soft:#382C15; --bad:#F06C5C; --bad-soft:#3C201C; --info:#7FA8E6; --info-soft:#1E2A3C;
-  --shadow:0 10px 30px rgba(0,0,0,.45); color-scheme:dark}}
-:root[data-theme="dark"]{
-  --bg:#1A1411; --surface:#231B17; --surface-2:#2D231E; --line:#3D3029; --fg:#F4EAE3; --muted:#B5A397;
-  --accent:#F1703A; --accent-ink:#FFA77C; --accent-soft:#3A2419; --amber:#F0A640;
-  --ok:#52C68A; --ok-soft:#1D3327; --warn:#EBB04A; --warn-soft:#382C15; --bad:#F06C5C; --bad-soft:#3C201C; --info:#7FA8E6; --info-soft:#1E2A3C;
-  --shadow:0 10px 30px rgba(0,0,0,.45); color-scheme:dark}
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:14.5px;line-height:1.5}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}

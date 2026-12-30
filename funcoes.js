@@ -2,21 +2,11 @@
 (function(){
 if(TOKEN) return;
 const LISTA = [
-  ['Início',      'agenda',      'Agenda e tela inicial',    'A tela de abertura com a agenda e os cartões do dia'],
-  ['Painel',      'dashboard',   'Dashboard',                'Carteira, metas, funil e gráficos'],
-  ['Comercial',   'captacoes',   'Captação',                 'Esteira de captação de imóveis, do contato à publicação'],
-  ['Comercial',   'negocios',    'Negócios',                 'Funil comercial: lead, visita, proposta, cliente'],
-  ['Comercial',   'imoveis',     'Imóveis',                  'Carteira de imóveis e a ficha completa de cada um'],
-  ['Comercial',   'lancamentos', 'Lançamentos',              'Empreendimentos, unidades disponíveis e tabelas de pagamento'],
-  ['Locação',     'contratos',   'Contratos em andamento',   'Esteira do cadastro até a entrega das chaves'],
-  ['Locação',     'ativos',      'Imóveis ativos',           'Contratos vigentes, reajustes e seguros'],
-  ['Locação',     'desoc',       'Desocupação',              'Esteira de saída do inquilino'],
-  ['Atendimento', 'chamados',    'Chamados',                 'Chamados de contrato, de imóvel captado e internos da equipe'],
-  ['Documentos',  'docs',        'Documentos e comunicados', 'Biblioteca de modelos e envio de documento ao cliente'],
-  ['Cadastros',   'pessoas',     'Pessoas',                  'Cadastro de clientes e acesso ao Citihaus+'],
-  ['Cadastros',   'mensagens',   'Mensagens',                'Modelos de mensagem da equipe'],
-  ['Cadastros',   'whatsapp',    'WhatsApp',                 'Fila e disparo das mensagens']];
-const BASICO = ['agenda','contratos','chamados','pessoas'];
+  ['Trabalho',     'agenda',    'Agenda',                   'Compromissos e retornos da equipe'],
+  ['Comunicação',  'docs',      'Documentos e comunicados', 'Biblioteca de modelos e envio de documento ao cliente'],
+  ['Comunicação',  'mensagens', 'Mensagens',                'Avisos no portal do cliente'],
+  ['Comunicação',  'whatsapp',  'WhatsApp',                 'Fila e disparo das mensagens']];
+const BASICO = ['agenda'];
 
 const chave = s => s.sec ? (s.sec==='comercial' ? 'negocios' : s.sec) : s.t;
 const ligada = k => !(D.func && D.func[k] === false);          /* sem registro = ligada */
@@ -47,7 +37,7 @@ render = function(){
   const grupos = [...new Set(LISTA.map(l=>l[0]))];
   w.insertAdjacentHTML('beforeend', `<div class="box" id="fn-box" style="margin-top:16px">
     <div class="row between" style="gap:10px;flex-wrap:wrap;margin-bottom:4px"><h2 style="margin:0">🎛️ Funções do sistema</h2>
-      <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm" data-fnpreset="basico">Só chamados e contratos</button><button class="btn sm ghost" data-fnpreset="tudo">Ligar tudo</button></div></div>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn sm" data-fnpreset="basico">Só o básico</button><button class="btn sm ghost" data-fnpreset="tudo">Ligar tudo</button></div></div>
     <p class="muted" style="margin:0 0 12px;font-size:13.5px">Desligar uma função só tira a aba do menu de todo mundo. Nada é apagado e ligar de volta é um clique.
       ${desl?`<b>${desl} função${desl>1?'ões':''} desligada${desl>1?'s':''} agora.</b>`:'Tudo ligado.'}</p>
     ${grupos.map(g=>`<div style="margin-bottom:10px"><div style="font-size:11.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px">${esc(g)}</div>
@@ -74,6 +64,6 @@ document.addEventListener('click', e=>{
   if(!adm()) return toast('Só o administrador muda as funções');
   const tudo = b.dataset.fnpreset==='tudo', m={};
   LISTA.forEach(([,k])=>m[k] = tudo ? true : BASICO.includes(k));
-  acao(async()=>{ await gravar(m); }, tudo?'Todas as funções ligadas':'Só chamados e contratos ligados');
+  acao(async()=>{ await gravar(m); }, tudo?'Todas as funções ligadas':'Só o básico ligado');
 }, true);
 })();

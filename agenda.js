@@ -2,8 +2,8 @@
 (function(){
 if(TOKEN) return;
 D.agenda = D.agenda || [];
-const TIPOS = [['Follow-up','🔁'],['Chamado','🎫'],['Comercial','🤝'],['Visita','🗓️'],['Financeiro','💰'],['Contrato','📄'],['Captação','🏠'],['Reunião','👥'],['Outro','📌']];
-const icT = t => (TIPOS.find(x=>x[0]===t)||TIPOS[8])[1];
+const TIPOS = [['Follow-up','🔁'],['Chamado','🎫'],['Visita','🗓️'],['Financeiro','💰'],['Contrato','📄'],['Reunião','👥'],['Outro','📌']];
+const icT = t => (TIPOS.find(x=>x[0]===t)||TIPOS[TIPOS.length-1])[1];
 const DS = ['dom','seg','ter','qua','qui','sex','sáb'];
 const ymd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const hm = d => new Date(d).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
@@ -20,7 +20,7 @@ function refInfo(a){
   if(a.ref_tipo==='imovel'){ const i=D.imoveis.find(x=>x.id===a.ref_id); return i && {t:'🏠 '+i.titulo, attr:`data-imvopen="${i.id}"`}; }
   return null;
 }
-const COR_T = {'Follow-up':'var(--accent)','Chamado':'var(--warn)','Comercial':'var(--ok)','Visita':'var(--info)','Financeiro':'#8a5cf6','Contrato':'var(--info)','Captação':'var(--accent)','Reunião':'var(--muted)','Outro':'var(--muted)'};
+const COR_T = {'Follow-up':'var(--accent)','Chamado':'var(--warn)','Comercial':'var(--ok)','Visita':'var(--info)','Financeiro':'var(--amber)','Contrato':'var(--info)','Captação':'var(--accent)','Reunião':'var(--muted)','Outro':'var(--muted)'};
 function refCurta(a){ const r=refInfo(a); if(!r) return null;
   if(a.ref_tipo==='chamado'){ const m=r.t.match(/(\d+)$/); return {t:'🎫 Chamado '+(m?m[1]:''), attr:r.attr}; }
   return {t:r.t.length>26?r.t.slice(0,25)+'…':r.t, attr:r.attr}; }

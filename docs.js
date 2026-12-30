@@ -30,7 +30,7 @@ const CSS = `<style id="dx-css">
 .dx-in{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg);color:inherit;font:inherit}
 .dx-para{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
 .dx-papel{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--surface)}
-.dx-papel-t{background:#E85D24;color:#fff;padding:10px 16px;display:flex;justify-content:space-between;align-items:baseline;border-bottom:3px solid #E99220}
+.dx-papel-t{background:linear-gradient(135deg,#FF9B00,#FF7900);color:#3A291C;padding:10px 16px;display:flex;justify-content:space-between;align-items:baseline;border-bottom:3px solid #E99220}
 .dx-papel-t b{font:700 18px var(--f-display,inherit)}
 .dx-papel-t span{font-size:12px;opacity:.95}
 .dx-papel input{width:100%;box-sizing:border-box;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--accent-ink);font:700 17px var(--f-display,inherit);padding:12px 16px}

@@ -8,7 +8,7 @@ const PRI = {
   normal:     {ic:'🔵', n:'Normal',     d:5,  cl:'p-info'},
   sem_pressa: {ic:'🟢', n:'Sem pressa', d:15, cl:'p-mute'}};
 const PRI_K = ['critico','urgente','normal','sem_pressa'];
-const TIPOS_INT = ['Manutenção','Financeiro','Documentação','Vistoria','Jurídico','Captação','Atendimento','Administrativo','Outro'];
+const TIPOS_INT = ['Manutenção','Financeiro','Documentação','Vistoria','Jurídico','Atendimento','Administrativo','Outro'];
 
 /* feriados nacionais, SP (09/07) e Rio Preto (19/03) */
 const FER = new Set(['2026-01-01','2026-02-16','2026-02-17','2026-03-19','2026-04-03','2026-04-21','2026-05-01','2026-06-04','2026-07-09','2026-09-07','2026-10-12','2026-11-02','2026-11-15','2026-11-20','2026-12-25',

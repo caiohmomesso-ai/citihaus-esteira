@@ -11,8 +11,8 @@ async function checar(){
     mostrou = true;
     const b = document.createElement('div');
     b.setAttribute('role','status');
-    b.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9999;background:#E85D24;color:#fff;border-radius:999px;padding:10px 12px 10px 18px;display:flex;gap:12px;align-items:center;box-shadow:0 8px 28px rgba(0,0,0,.22);font:600 14px/1.2 system-ui,sans-serif;max-width:calc(100vw - 32px)';
-    b.innerHTML = '<span>🔄 Saiu uma versão nova do sistema</span><button type="button" style="background:#fff;color:#B8410F;border:0;border-radius:999px;padding:8px 14px;font:700 13px system-ui,sans-serif;cursor:pointer">Atualizar agora</button>';
+    b.style.cssText = 'position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9999;background:#FF7900;color:#3A291C;border-radius:999px;padding:10px 12px 10px 18px;display:flex;gap:12px;align-items:center;box-shadow:0 8px 28px rgba(0,0,0,.22);font:600 14px/1.2 system-ui,sans-serif;max-width:calc(100vw - 32px)';
+    b.innerHTML = '<span>Saiu uma versão nova do sistema</span><button type="button" style="background:#fff;color:#A84300;border:0;border-radius:999px;padding:8px 14px;font:700 13px system-ui,sans-serif;cursor:pointer">Atualizar agora</button>';
     b.querySelector('button').onclick = () => { const u = new URL(location.href); u.searchParams.set('_v', Date.now().toString(36)); location.replace(u.toString()); };
     document.body.appendChild(b);
   }catch(_){ }
