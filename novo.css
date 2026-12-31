@@ -102,3 +102,8 @@ body.equipe .wrap>*{margin-top:0;margin-bottom:0;min-width:0}
   .drawer{width:100%}
 }
 .marca img,.marca svg{flex:none;max-width:none}.lado{scrollbar-width:none}.lado::-webkit-scrollbar{display:none}
+
+/* registrar reajuste */
+.rj{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 24px;border-color:#FFD08A;background:#FFF8EC}.rj p{margin:0;display:flex;flex-direction:column;gap:2px}.rj p span,.rj-l span{color:var(--muted);font-size:14px}
+.rj-f{padding:16px 20px;display:flex;flex-direction:column;gap:12px}.rj-l{display:flex;flex-direction:column;gap:12px}.rj-l>div{display:flex;justify-content:space-between;gap:12px;align-items:center}.rj-l p{margin:0;display:flex;flex-direction:column}
+@media(max-width:760px){.rj{flex-direction:column;align-items:stretch;padding:18px}.modal .m-f{flex-wrap:wrap}}

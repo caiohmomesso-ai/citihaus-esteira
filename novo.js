@@ -47,15 +47,21 @@ const andamento = () => D.contratos.filter(c=>c.etapa<6);
 const parte = (c,p) => { const x=partesDe(c).find(k=>k.papel===p); return x ? P(x.pessoa_id) : null; };
 const onde = c => { const i=imvDe(c); return i.endereco || i.titulo || 'Imóvel sem endereço'; };
 const lados = c => { const i=parte(c,'inquilino'), p=parte(c,'proprietario'); return [i&&i.nome?'I '+pri(i.nome):'', p&&p.nome?'P '+pri(p.nome):''].filter(Boolean).join(' '); };
-/* próximo reajuste: aniversário do início, a cada 12 meses */
-const reajuste = c => { const e=dia(c.entrada); if(!e) return null; const h=hoje0(), r=new Date(e); r.setFullYear(e.getFullYear()+1); while(r<h) r.setFullYear(r.getFullYear()+1); return r; };
+/* próximo reajuste: aniversário do início, a cada 12 meses. Some da lista quando a equipe registra; se a data passar sem registro, segue pendente por 45 dias */
+const AVISO = 45, isoD = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const reajFeitos = c => sitDe(c).reajustes||[];
+const reajuste = c => { const e=dia(c.entrada); if(!e) return null; const r=new Date(e), feito=()=>reajFeitos(c).some(x=>Math.abs(dia(x.ref)-r)<180*864e5);
+  r.setFullYear(e.getFullYear()+1); while(falta(r)<-AVISO || feito()) r.setFullYear(r.getFullYear()+1); return r; };
+const reajPerto = c => { const r=c.etapa===6 && !desoc(c) && !encerrado(c) && reajuste(c); return !!r && falta(r)<=AVISO; };
+const reajTxt = (r,ind) => (falta(r)<0 ? 'Reajuste de '+r.getDate()+' de '+MES[r.getMonth()]+' ainda sem registro' : 'Reajuste em '+r.getDate()+' de '+MES[r.getMonth()])+(ind?', '+ind:'');
+const valor = v => Number.isInteger(Number(v)) ? real(v) : brl(v);
 const fim = c => dia(sitDe(c).fim);
 function statusC(c){
   if(desoc(c)) return ['Em desocupação','warn','fim'];
   if(sitDe(c).boleto==='aberto') return ['Boleto em aberto','bad','atraso'];
   const f=falta(fim(c)); if(f!=null && f<0) return ['Prazo encerrado','warn','fim']; if(f!=null && f<=90) return [f===0?'Vence hoje':'Vence em '+plur(f,'dia','dias'),'warn','fim'];
   const sg=falta(dia(sitDe(c).seguro_venc)); if(sg!=null && sg<0) return ['Seguro vencido','bad','atraso'];
-  const r=reajuste(c); if(r && falta(r)<=45) return ['Reajuste em '+MES[r.getMonth()],'warn','reajuste'];
+  const r=reajuste(c); if(r && falta(r)<=AVISO) return [falta(r)<0?'Reajuste pendente':'Reajuste em '+MES[r.getMonth()],'warn','reajuste'];
   return sitDe(c).boleto==='em_dia' ? ['Em dia','ok',''] : ['Sem pendência','ok',''];
 }
 const chAb = () => D.chamados.filter(h=>h.status!=='resolvido' && !h.arquivado_em);
@@ -80,7 +86,7 @@ function precisa(){
       if(desoc(c)){ const p=dia(s.desocupacao.saida_prevista); add(c,'Desocupação','warn','Saída do inquilino em andamento',p,p?falta(p):30,ab,'Abrir'); return; }
       if(s.boleto==='aberto') add(c,'Cobrança','bad','Boleto em aberto'+(s.boleto_obs?': '+s.boleto_obs:''),null,-50,ab,'Abrir');
       const f=fim(c), nf=falta(f); if(nf!=null && nf<=90) add(c,'Renovação','warn',nf<0?'Prazo do contrato encerrado':'Contrato vence em '+plur(nf,'dia','dias'),f,nf,ab,'Abrir');
-      const r=reajuste(c), nr=falta(r); if(nr!=null && nr<=45 && !(nf!=null && nf<=nr)) add(c,'Reajuste','warn','Reajuste em '+r.getDate()+' de '+MES[r.getMonth()]+(s.indice?', '+s.indice:''),r,nr,ab,'Abrir');
+      const r=reajuste(c), nr=falta(r); if(nr!=null && nr<=AVISO && !(nf!=null && nf<=nr)) add(c,'Reajuste','warn',reajTxt(r,s.indice),r,nr,`data-rjreg="${c.id}"`,'Registrar');
       const g=dia(s.seguro_venc), ng=falta(g); if(ng!=null && ng<=30) add(c,'Seguro',ng<0?'bad':'warn',ng<0?'Seguro incêndio vencido':'Seguro incêndio vence em '+plur(ng,'dia','dias'),g,ng,ab,'Abrir'); });
     andamento().forEach(c=>{ const n=aConferir(c), ab=`data-open="${c.id}"`; if(n) add(c,'Documentos','pu',plur(n,'documento para conferir','documentos para conferir'),null,1,ab,'Conferir');
       else if(!gate(c).length) add(c,'Contrato','ok','Pronto para avançar para '+ETAPAS[c.etapa+1],null,2,ab,'Avançar'); });
@@ -133,12 +139,13 @@ function contasImovel(c){
     <div class="cx-s"><button class="btn pri" type="submit">Salvar contas</button><span class="mu">Não anote CPF nem senha aqui: o cliente pode ver os dados do contrato no portal.</span></div></form>`;
 }
 function ficha(c, gaveta){
-  const r=reajuste(c), f=fim(c), i=parte(c,'inquilino'), p=parte(c,'proprietario'), aba=S.ftb||'resumo', s=sitDe(c);
+  const r=reajuste(c), f=fim(c), i=parte(c,'inquilino'), p=parte(c,'proprietario'), aba=S.ftb||'resumo', s=sitDe(c), rj=reajFeitos(c), ul=rj[rj.length-1];
   const el=document.createElement('div'); el.className='ficha';
   el.innerHTML=`<button class="vol" data-close="1">${ic('left',18)}Contratos</button>
     <header class="cab"><div class="cab-n">${porta(c.numero,1)}<div><h1>${esc(onde(c))}</h1><p>${esc([i&&i.nome?'Inquilino '+i.nome:'Inquilino a cadastrar',p&&p.nome?'proprietário '+p.nome:'proprietário a cadastrar'].join(', '))}</p></div></div>
       <div class="cab-a">${c.etapa===6?chip(...statusC(c)):chip(ETAPAS[c.etapa],'pu')}<button class="btn" data-chnovo="1" data-chnovoct="${c.id}">${ic('chat',18)}Abrir chamado</button></div></header>
-    <section class="dados">${[['Aluguel',real(c.aluguel),'por mês'],['Início',c.entrada?dataBR(c.entrada):'Não informado',c.corretor?'Corretor '+pri(c.corretor):''],['Próximo reajuste',c.etapa===6&&r?r.toLocaleDateString('pt-BR'):'Após a entrada',s.indice?'Índice '+s.indice:'Índice não informado'],['Fim do contrato',f?f.toLocaleDateString('pt-BR'):'Não informado',f&&falta(f)>0?'faltam '+plur(falta(f),'dia','dias'):''],['Garantia',esc(c.garantia||'Não informada'),'']].map(([a,b,d])=>`<div><span>${a}</span><b>${b}</b>${d?`<small>${esc(d)}</small>`:''}</div>`).join('')}</section>
+    <section class="dados">${[['Aluguel',valor(c.aluguel),ul&&ul.para!==ul.de?(falta(dia(ul.vale))>0?'a partir de ':'reajustado em ')+dataBR(ul.vale):'por mês'],['Início',c.entrada?dataBR(c.entrada):'Não informado',c.corretor?'Corretor '+pri(c.corretor):''],['Próximo reajuste',c.etapa===6&&r?r.toLocaleDateString('pt-BR'):'Após a entrada',s.indice?'Índice '+s.indice:'Índice não informado'],['Fim do contrato',f?f.toLocaleDateString('pt-BR'):'Não informado',f&&falta(f)>0?'faltam '+plur(falta(f),'dia','dias'):''],['Garantia',esc(c.garantia||'Não informada'),'']].map(([a,b,d])=>`<div><span>${a}</span><b>${b}</b>${d?`<small>${esc(d)}</small>`:''}</div>`).join('')}</section>
+    ${reajPerto(c)?`<section class="bl rj"><p><strong>${reajTxt(r)}</strong><span>Quando o reajuste for feito, registre aqui para atualizar o aluguel e tirar o aviso.</span></p><button class="btn pri" data-rjreg="${c.id}">${ic('check',18)}Registrar reajuste</button></section>`:''}
     ${abas([['resumo','Resumo'],['partes','Pessoas e documentos'],['contas','Contas do imóvel']],aba,'ftb')}<div class="f-c"></div>`;
   const alvo=el.querySelector('.f-c');
   if(aba==='contas'){ alvo.innerHTML=contasImovel(c); return el; }
@@ -149,6 +156,7 @@ function ficha(c, gaveta){
   const E=document.createElement('div'), R=document.createElement('div'), F=document.createElement('div'); E.className=R.className='f-col'; F.className='f-fim';
   const ch=D.chamados.filter(h=>h.contrato_id===c.id && !h.arquivado_em).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
   R.innerHTML=`<div class="sec"><h3>Chamados deste contrato</h3>${ch.length?`<div class="lst fixo">${ch.slice(0,6).map(h=>item(`data-chteam="${h.id}"`,'',esc(titCh(h)),esc(quemCh(h)+', '+curto(h.created_at)),chip(...stCh(h)))).join('')}</div>`:'<p class="mu">Nenhum chamado.</p>'}</div>`;
+  if(rj.length) R.insertAdjacentHTML('beforeend',`<div class="sec"><h3>Reajustes registrados</h3><div class="rj-l">${rj.slice().reverse().map((x,k)=>`<div><p><strong>${dataBR(x.vale)}</strong><span>${x.para===x.de?'Valor mantido em '+brl(x.para):`${brl(x.de)} para ${brl(x.para)} (${pctBR(x.pct)}%${x.indice?', '+esc(x.indice):''})`}</span></p>${k===0&&Number(c.aluguel)===Number(x.para)?`<button class="lk" data-rjdes="${c.id}">${S.rjCf===c.id?'Confirmar: desfazer':'Desfazer'}</button>`:''}</div>`).join('')}</div></div>`);
   [...corpo.children].forEach(x=>{ const t=tit(x);
     if(/^Partes do contrato/.test(t) || (x.querySelector('[data-chnovoct]') && x.children.length===1)) return;
     if(x.classList.contains('gate') && /^Contrato ativo desde/.test(x.textContent.trim())) return;
@@ -157,6 +165,25 @@ function ficha(c, gaveta){
     (/^Histórico|Follow-up/.test(t.replace(/^\P{L}+/u,'')) ? R : E).append(x); });
   const d=document.createElement('div'); d.className='f-2'; d.append(E,R); alvo.append(d,F); return el;
 }
+
+/* ---------- registrar o reajuste ---------- */
+const pctBR = v => (Math.round(Number(v)*100)/100).toLocaleString('pt-BR',{maximumFractionDigits:2});
+const vBR = v => Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const nBR = t => { t=String(t||'').replace(/[^\d.,-]/g,''); if(!t) return NaN; if(t.includes(',')) t=t.replace(/\./g,'').replace(',','.'); else if(/^-?\d{1,3}(\.\d{3})+$/.test(t)) t=t.replace(/\./g,''); return Number(t); };
+const cent = v => Math.round(v*100)/100;
+function modalReaj(m){ const c=D.contratos.find(x=>x.id===m.c), r=c&&dia(m.ref); if(!c) return '';
+  return `<div class="ov center"><div class="modal" role="dialog" aria-label="Registrar reajuste"><form id="f-reaj"><div class="m-h"><h2>Registrar reajuste</h2><p class="mu">Contrato ${c.numero}, ${esc(onde(c))}. Aluguel atual: <strong>${brl(c.aluguel)}</strong></p></div>
+    <div class="rj-f"><div class="g2"><label class="f">Índice<select id="rj-ind">${['','IGP-M','IPCA','IVAR','INPC','Acordo'].map(x=>`<option value="${x}" ${m.ind===x?'selected':''}>${x||'Não informado'}</option>`).join('')}</select></label><label class="f">Vale a partir de<input id="rj-dt" type="date" value="${esc(m.dt)}" required></label>
+      <label class="f">Percentual (%)<input id="rj-pct" inputmode="decimal" value="${esc(m.pct)}" placeholder="4,50" autocomplete="off"></label><label class="f">Novo aluguel (R$)<input id="rj-novo" inputmode="decimal" value="${esc(m.novo)}" placeholder="${vBR(c.aluguel)}" autocomplete="off"></label></div>
+      <p class="mu">Preencha o percentual ou o valor: o outro é calculado. O próximo aviso será para ${MES[r.getMonth()]} de ${r.getFullYear()+1}.</p>${m.er?`<div class="err" role="alert">${esc(m.er)}</div>`:''}</div>
+    <div class="m-f"><button type="button" class="btn" data-mclose="1">Cancelar</button><button type="button" class="btn" data-rjmant="1">Manter o valor</button><button class="btn pri" type="submit">${m.cf?'Confirmar mesmo assim':'Salvar reajuste'}</button></div></form></div></div>`; }
+async function gravaReaj(m,para,pct){ const c=D.contratos.find(x=>x.id===m.c), a=await q(sb.from('contratos').select('situacao,aluguel').eq('id',c.id).single()), st=a.situacao||{}, l=st.reajustes||[], de=Number(a.aluguel);
+  if(de!==Number(c.aluguel) || l.length!==reajFeitos(c).length){ S.modal=null; throw new Error('Este contrato foi alterado por outra pessoa. Confira os dados e registre de novo.'); }
+  await q(sb.from('contratos').update({aluguel:para, situacao:Object.assign({},st,{reajustes:[...l,{ref:m.ref,vale:m.dt,indice:m.ind,pct,de,para}]},m.ind&&m.ind!=='Acordo'?{indice:m.ind}:{})}).eq('id',c.id)); S.modal=null;
+  await log(c.id,(para===de?'Reajuste anual: valor mantido em '+brl(de):`Reajuste registrado: ${brl(de)} para ${brl(para)} (${pctBR(pct)}%${m.ind?', '+m.ind:''})`)+`, a partir de ${dataBR(m.dt)}, por ${S.me.nome}`); }
+async function desfazReaj(c){ const a=await q(sb.from('contratos').select('situacao,aluguel').eq('id',c.id).single()), l=((a.situacao||{}).reajustes||[]).slice(), x=l.pop();
+  if(!x || Number(a.aluguel)!==Number(x.para)) throw new Error('O aluguel mudou depois deste registro. Confira os dados.');
+  await q(sb.from('contratos').update({aluguel:x.de, situacao:Object.assign({},a.situacao,{reajustes:l})}).eq('id',c.id)); await log(c.id,`Registro de reajuste desfeito: aluguel volta para ${brl(x.de)}, por ${S.me.nome}`); }
 
 /* ---------- Chamados ---------- */
 function chamados(){
@@ -295,7 +322,7 @@ const toastV=toast; toast=function(t){ return toastV.call(this,String(t).replace
 
 /* ---------- novo contrato: escolher o caminho ---------- */
 const modalV=modalHtml;
-modalHtml=function(){ const m=S.modal; if(!m||m.tipo!=='nvct') return modalV.apply(this,arguments);
+modalHtml=function(){ const m=S.modal; if(m&&m.tipo==='reaj') return modalReaj(m); if(!m||m.tipo!=='nvct') return modalV.apply(this,arguments);
   return `<div class="ov center"><div class="modal" role="dialog" aria-label="Novo contrato"><div class="m-h"><h2>Novo contrato</h2></div><div class="esc"><button data-irct="imoveis"><strong>Começar uma locação</strong><span>Escolha o imóvel, colete documentos e siga até as chaves</span></button><button data-dativo="1"><strong>Incluir um contrato já em vigor</strong><span>Entra direto em Ativos</span></button></div><div class="m-f"><button type="button" class="btn" data-mclose="1">Cancelar</button></div></div></div>`; };
 
 /* ---------- entrada ---------- */
@@ -331,6 +358,9 @@ document.addEventListener('click',e=>{
   if(d.navgo){ pare(e); const [t,s]=d.navgo.split('|'); return irPara(t,s); }
   if(d.tab && !d.sec && ['contratos','imoveis','pessoas'].includes(d.tab)){ pare(e); return irPara(d.tab); }
   if(d.nvct){ pare(e); S.modal={tipo:'nvct'}; return render(); }
+  if(d.rjreg){ pare(e); const c=D.contratos.find(x=>x.id===d.rjreg), r=c&&reajuste(c); if(!r) return; if(S.open!==c.id) S.ftb='resumo'; S.open=c.id; S.rjCf=null; S.modal={tipo:'reaj',c:c.id,ref:isoD(r),dt:isoD(r),ind:sitDe(c).indice||'',pct:'',novo:''}; render(); const x=document.getElementById('rj-pct'); x&&x.focus(); return; }
+  if(d.rjmant){ pare(e); const m=S.modal, c=D.contratos.find(x=>x.id===m.c); return acao(()=>gravaReaj(m,Number(c.aluguel),0),'Registrado: valor mantido'); }
+  if(d.rjdes){ pare(e); if(S.rjCf!==d.rjdes){ S.rjCf=d.rjdes; return render(); } S.rjCf=null; return acao(()=>desfazReaj(D.contratos.find(x=>x.id===d.rjdes)),'Registro desfeito'); }
   if(d.nvf!==undefined){ pare(e); S.nvf=d.nvf; return render(); }
   if(d.ftb){ pare(e); S.ftb=d.ftb; return render(); }
   if(d.ind){ pare(e); S.ind=d.ind; return render(); }
@@ -354,12 +384,19 @@ document.addEventListener('click',e=>{ if(!S.me||!S.open||!S.chTeam) return; con
 document.addEventListener('keydown',e=>{ if(e.key==='Escape' && S.me && S.open && (S.chTeam||S.modal)){ pare(e); if(S.modal) S.modal=null; else S.chTeam=null; render(); } },true);
 const leNovo=()=>{ const g=i=>{ const x=document.getElementById(i); return x?x.value:''; }; U.nv.nome=g('us-nome'); U.nv.cel=g('us-cel'); };
 document.addEventListener('input',e=>{ const i=e.target.id;
+  if(/^rj-/.test(i) && S.modal && S.modal.tipo==='reaj'){ const m=S.modal, al=Number(D.contratos.find(x=>x.id===m.c).aluguel), v=e.target.value, n=nBR(v), o=k=>document.getElementById(k); m.er=''; if(m.cf){ m.cf=0; const b=o('f-reaj').querySelector('[type=submit]'); b.textContent='Salvar reajuste'; }
+    if(i==='rj-ind') m.ind=v; if(i==='rj-dt') m.dt=v;
+    if(i==='rj-pct'){ m.pct=v; m.novo=isNaN(n)?'':vBR(cent(al*(1+n/100))); o('rj-novo').value=m.novo; }
+    if(i==='rj-novo'){ m.novo=v; m.pct=isNaN(n)||!al?'':pctBR((n/al-1)*100); o('rj-pct').value=m.pct; } }
   if(i==='nv-q'){ S.nvq=e.target.value; const l=document.getElementById('nv-lista'); if(l) l.innerHTML=listaAtivos(); }
   if(i==='us-q'){ U.q=e.target.value; const l=document.getElementById('us-lista'); if(l) l.innerHTML=clientes(); }
   if(i==='us-nome'||i==='us-cel') leNovo(); });
 document.addEventListener('submit',e=>{ const f=e.target;
   if(f.id==='f-usnovo'){ pare(e); leNovo(); const nome=U.nv.nome.trim(), t=cel(U.nv.cel), ja=time().find(x=>cel(x.telefone)===t); U.er=!nome?'Informe o nome.':t.length<10||t.length>11?'Informe o celular com DDD.':ja?'Este celular já é de '+ja.nome+'.':''; if(U.er) return render();
     const {pf}=U.nv; return acao(async()=>{ const n=await senhaEquipe(null,nome,fmtCel(t),pf==='adm'?'admin':'corretor',false); if(pf!=='adm') await gravaPerfil(n.user_id,pf,PERFIS[pf][2]); Object.assign(U,{v:'pronto',er:''}); }); }
+  if(f.id==='f-reaj'){ pare(e); const m=S.modal, al=Number(D.contratos.find(k=>k.id===m.c).aluguel), n=cent(nBR(m.novo)), p=al?(n/al-1)*100:0; m.er=!(n>0)?'Informe o percentual ou o novo aluguel.':!m.dt?'Informe a data.':''; if(m.er) return render();
+    if(al && Math.abs(p)>30 && !m.cf){ m.cf=1; m.er=`O aluguel vai de ${brl(al)} para ${brl(n)}, variação de ${pctBR(p)}%. Confira o valor.`; return render(); }
+    return acao(()=>gravaReaj(m,n,p),'Reajuste registrado'); }
   if(f.id==='f-contas'){ pare(e); const c=D.contratos.find(k=>k.id===f.dataset.c), v={}; new FormData(f).forEach((x,k)=>{ const [a,b]=k.split('.'); (v[a]=v[a]||{})[b]=String(x).trim(); });
     return acao(async()=>{ const a=await q(sb.from('contratos').select('situacao').eq('id',c.id).single()); await q(sb.from('contratos').update({situacao:Object.assign({},a.situacao||{},{contas:v})}).eq('id',c.id)); },'Contas do imóvel salvas'); }
   if(f.id==='f-troca'){ pare(e); const a=f.querySelector('#t-s1').value, b=f.querySelector('#t-s2').value; if(a.length<8) return trocaSenha('Use pelo menos 8 caracteres.'); if(a!==b) return trocaSenha('As duas senhas não são iguais.');
