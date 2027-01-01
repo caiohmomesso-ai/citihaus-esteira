@@ -30,12 +30,13 @@ const curto = s => { const d=new Date(s), f=Math.round((hoje0()-new Date(new Dat
 const quandoE = s => s ? curto(s)+', '+new Date(s).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}) : '';
 
 /* ---------- o que cada perfil vê ---------- */
-const TELAS = [['indicadores','Indicadores','Números da locação e do atendimento'],['contratos','Contratos','Fichas, reajustes, imóveis e desocupação'],['chamados','Chamados','Pedidos de inquilinos e proprietários'],['clientes','Clientes','Cadastro e acesso de inquilinos e proprietários'],['financeiro','Contas e DRE','Contas, repasses, extrato e resultado']];
-const PERFIS = {adm:['Administrador','Acesso total, inclusive a esta tela',[1,1,1,1,2]], soc:['Sócio','Consulta todas as telas, sem alterar o financeiro',[1,1,1,1,1]], fin:['Administrativo','Contratos, chamados, clientes e financeiro',[0,1,1,1,2]],
-  cor:['Corretor','Contratos e chamados',[0,1,1,0,0]], mkt:['Marketing','Início; ganha a tela de Marketing quando ela entrar',[0,0,0,0,0]]};
-/* o financeiro nasce fechado: só aparece para quem o administrador liberar (1 consulta, 2 altera) */
-const ve = (t,u) => { u=u||S.me; if(!u) return false; if(u.papel==='admin') return true; const a=u.acessos||{}; if(t==='financeiro') return a.financeiro==='ver'||a.financeiro==='edita'; return a[t]!==false && !(t==='clientes' && a.pessoas===false); };
-const nivel = (t,u) => { u=u||S.me; return !ve(t,u)?0:t==='financeiro'&&(u.papel==='admin'||u.acessos.financeiro==='edita')?2:1; };
+const TELAS = [['indicadores','Indicadores','Números da locação e do atendimento'],['contratos','Contratos','Fichas, reajustes, imóveis e desocupação'],['chamados','Chamados','Pedidos de inquilinos e proprietários'],['clientes','Clientes','Cadastro e acesso de inquilinos e proprietários'],['financeiro','Contas e DRE','Contas, repasses, cobrança, extrato e resultado'],['metas','Metas','Metas do mês e números comerciais'],['marketing','Marketing','Leads, Instagram e anúncios']];
+/* nascem fechadas e têm dois níveis: consulta ou altera. A trava também está no banco */
+const FECHADAS={financeiro:'Alterar o financeiro',metas:'Definir as metas',marketing:'Alterar os números de marketing'};
+const PERFIS = {adm:['Administrador','Acesso total, inclusive a esta tela',[1,1,1,1,2,2,2]], soc:['Sócio','Consulta todas as telas, sem alterar financeiro e metas',[1,1,1,1,1,1,1]], fin:['Administrativo','Contratos, chamados, clientes e financeiro',[0,1,1,1,2,0,0]],
+  cor:['Corretor','Contratos, chamados e metas',[0,1,1,0,0,1,0]], mkt:['Marketing','Marketing e metas',[0,0,0,0,0,1,2]]};
+const ve = (t,u) => { u=u||S.me; if(!u) return false; if(u.papel==='admin') return true; const a=u.acessos||{}; if(FECHADAS[t]) return a[t]==='ver'||a[t]==='edita'; return a[t]!==false && !(t==='clientes' && a.pessoas===false); };
+const nivel = (t,u) => { u=u||S.me; return !ve(t,u)?0:FECHADAS[t]&&(u.papel==='admin'||u.acessos[t]==='edita')?2:1; };
 const perfilDe = u => { if(u.papel==='admin') return 'adm'; const v=TELAS.map(t=>nivel(t[0],u)).join(''), p=(u.acessos||{}).perfil;
   if(p && PERFIS[p] && PERFIS[p][2].join('')===v) return p; if(p) return 'x'; return Object.keys(u.acessos||{}).length ? 'x' : 'cor'; };
 const nomePerfil = u => (PERFIS[perfilDe(u)]||['Personalizado'])[0];
@@ -148,8 +149,9 @@ function ficha(c, gaveta){
       <div class="cab-a">${c.etapa===6?chip(...statusC(c)):chip(ETAPAS[c.etapa],'pu')}<button class="btn" data-chnovo="1" data-chnovoct="${c.id}">${ic('chat',18)}Abrir chamado</button></div></header>
     <section class="dados">${[['Aluguel',valor(c.aluguel),ul&&ul.para!==ul.de?(falta(dia(ul.vale))>0?'a partir de ':'reajustado em ')+dataBR(ul.vale):'por mês'],['Início',c.entrada?dataBR(c.entrada):'Não informado',c.corretor?'Corretor '+pri(c.corretor):''],['Próximo reajuste',c.etapa===6&&r?r.toLocaleDateString('pt-BR'):'Após a entrada',s.indice?'Índice '+s.indice:'Índice não informado'],['Fim do contrato',f?f.toLocaleDateString('pt-BR'):'Não informado',f&&falta(f)>0?'faltam '+plur(falta(f),'dia','dias'):''],['Garantia',esc(c.garantia||'Não informada'),'']].map(([a,b,d])=>`<div><span>${a}</span><b>${b}</b>${d?`<small>${esc(d)}</small>`:''}</div>`).join('')}</section>
     ${reajPerto(c)?`<section class="bl rj"><p><strong>${reajTxt(r)}</strong><span>Quando o reajuste for feito, registre aqui para atualizar o aluguel e tirar o aviso.</span></p><button class="btn pri" data-rjreg="${c.id}">${ic('check',18)}Registrar reajuste</button></section>`:''}
-    ${abas([['resumo','Resumo'],['partes','Pessoas e documentos'],['contas','Contas do imóvel']],aba,'ftb')}<div class="f-c"></div>`;
+    ${abas([['resumo','Resumo'],...(ve('financeiro')&&window.GES?[['cobranca','Cobrança e repasse']]:[]),['partes','Pessoas e documentos'],['contas','Contas do imóvel']],aba,'ftb')}<div class="f-c"></div>`;
   const alvo=el.querySelector('.f-c');
+  if(aba==='cobranca'&&ve('financeiro')&&window.GES){ alvo.innerHTML=GES.cobranca(c); return el; }
   if(aba==='contas'){ alvo.innerHTML=contasImovel(c); return el; }
   const corpo=gaveta && gaveta.querySelector('.d-body'); if(!corpo) return el;
   const tit=x=>((x.querySelector('h3')||{}).textContent||'').trim();
@@ -204,7 +206,8 @@ function chamados(){
 /* ---------- Indicadores (só o que o sistema já registra) ---------- */
 function indicadores(){
   const tb=S.ind||'loc', at=ativos(), hj=new Date(), barras=(l,fmt)=>{ const m=Math.max(1,...l.map(x=>x[1])); return `<div class="brs">${l.map(([t,v])=>`<div><span>${esc(t)}</span><i><b style="width:${Math.round(v/m*100)}%"></b></i><strong>${fmt?fmt(v):v}</strong></div>`).join('')}</div>`; };
-  let h=cabeca('Indicadores','Calculados com os dados do Citihaus+')+abas([['loc','Locação'],['ate','Atendimento']],tb,'ind');
+  let h=cabeca('Indicadores','Calculados com os dados do Citihaus+')+abas([['loc','Locação'],...(ve('financeiro')&&window.GES?[['fin','Financeiro']]:[]),['ate','Atendimento']],tb,'ind');
+  if(tb==='fin'&&ve('financeiro')&&window.GES) return h+GES.indFin();
   if(tb==='loc'){
     const soma=at.reduce((s,c)=>s+Number(c.aluguel||0),0), meses=[...Array(6)].map((_,k)=>{ const d=new Date(hj.getFullYear(),hj.getMonth()-5+k,1); return [MES[d.getMonth()][0].toUpperCase()+MES[d.getMonth()].slice(1), D.contratos.filter(c=>{ const e=dia(c.entrada); return c.etapa===6 && e && e.getMonth()===d.getMonth() && e.getFullYear()===d.getFullYear(); }).length]; });
     const gar={}; at.forEach(c=>{ const g=c.garantia||'Não informada'; gar[g]=(gar[g]||0)+1; }); const venc=at.filter(c=>{ const f=falta(fim(c)); return f!=null && f<=90; }).length, sem=at.filter(c=>!fim(c)).length;
@@ -240,7 +243,7 @@ function usuarios(){
     return t+volta+`<h2 class="nome">${esc(u.nome)}</h2><div class="f-2 f-u"><section class="bl pd"><div class="bl-l"><h2>Acesso</h2>${chip(...stU(u))}</div><dl class="kv2"><div><dt>Login</dt><dd>${esc(u.telefone?fmtCel(u.telefone):'E-mail antigo')}</dd></div><div><dt>Última entrada</dt><dd>${esc(quandoE(u.ultima_entrada)||'Ainda não entrou')}</dd></div></dl>
       <div class="cab-a">${u.telefone?`<button class="btn" data-ussen="${u.user_id}">${U.cf==='s'?'Confirmar nova senha':'Gerar nova senha'}</button>`:''}${eu?'':`<button class="btn per" data-usbl="${u.user_id}">${u.bloqueado?'Liberar acesso':U.cf==='b'?'Confirmar bloqueio':'Bloquear acesso'}</button>`}</div></section>
       <section class="bl pd"><h2>Perfil e permissões</h2>${eu?`<p class="mu">Você é administrador. Outra pessoa administradora precisa alterar o seu perfil.</p>`:perfis(ed.pf,'usedpf')}<p class="vem"><strong>${esc(pri(u.nome))} vê no menu:</strong> ${menu}</p>
-      ${eu?'':(ed.pf==='adm'?'':`<button class="lk esq" data-usaj="1">${U.aj?'Ocultar ajuste por tela':'Ajustar tela por tela'}</button>${U.aj?`<div class="swl">${TELAS.map((x,k)=>`<button role="switch" aria-checked="${!!tl[k]}" data-ustl="${k}"><span><strong>${x[1]}</strong><span>${x[2]}</span></span><i></i></button>`).join('')}${tl[4]?`<button role="switch" aria-checked="${tl[4]===2}" data-ustl="4+"><span><strong>Alterar o financeiro</strong><span>Desligado, a pessoa só consulta</span></span><i></i></button>`:''}</div>`:''}`)+`<button class="btn pri" data-ussalva="${u.user_id}" ${U.ed?'':'disabled'}>Salvar permissões</button>`}</section></div>`; }
+      ${eu?'':(ed.pf==='adm'?'':`<button class="lk esq" data-usaj="1">${U.aj?'Ocultar ajuste por tela':'Ajustar tela por tela'}</button>${U.aj?`<div class="swl">${TELAS.map((x,k)=>`<button role="switch" aria-checked="${!!tl[k]}" data-ustl="${k}"><span><strong>${x[1]}</strong><span>${x[2]}</span></span><i></i></button>`).join('')}${TELAS.map((x,k)=>FECHADAS[x[0]]&&tl[k]?`<button role="switch" aria-checked="${tl[k]===2}" data-ustl="${k}+"><span><strong>${FECHADAS[x[0]]}</strong><span>Desligado, a pessoa só consulta</span></span><i></i></button>`:'').join('')}</div>`:''}`)+`<button class="btn pri" data-ussalva="${u.user_id}" ${U.ed?'':'disabled'}>Salvar permissões</button>`}</section></div>`; }
   U.v='lista';
   if(U.tb==='e') return t+`<section class="bl">${tabela([['Nome'],['Celular (login)'],['Perfil'],['Última entrada'],['Situação'],['']], time().map(x=>`<tr class="cl" data-usabre="${x.user_id}"><td><strong>${esc(x.nome)}</strong></td><td class="nw">${esc(x.telefone?fmtCel(x.telefone):'E-mail antigo')}</td><td>${nomePerfil(x)}</td><td>${esc(quandoE(x.ultima_entrada)||'Ainda não entrou')}</td><td>${chip(...stU(x))}</td><td class="r"><button class="lk" data-usf="${x.user_id}">Abrir</button></td></tr>`).join(''),'Ninguém na equipe ainda.')}
     <div class="lst">${time().map(x=>item(`data-usf="${x.user_id}"`,'',esc(x.nome),nomePerfil(x)+', '+esc(x.telefone?fmtCel(x.telefone):'e-mail antigo'),chip(...stU(x)))).join('')}</div></section><p class="mu">O login é o celular. Você cria o acesso e entrega a senha, sem link de cadastro.</p>`;
@@ -260,15 +263,14 @@ function clientes(){
 
 /* ---------- navegação ---------- */
 const LIGA = s => !window.funcOn || window.funcOn(s);
-const MENU = () => [['inicio','home','Início',1],['indicadores','trend','Indicadores',ve('indicadores')],['contratos','doc','Contratos',ve('contratos')],['chamados','chat','Chamados',ve('chamados')],['contas','wal','Contas',ve('financeiro')],['dre','chart','DRE',ve('financeiro')],['usuarios','users',adm()?'Usuários':'Clientes',adm()||ve('clientes')],['acessos','gear','Configurações',adm()]].filter(x=>x[3]);
-const BREVE = [['alvo','Metas'],['mega','Marketing']];
+const MENU = () => [['inicio','home','Início',1],['indicadores','trend','Indicadores',ve('indicadores')],['metas','alvo','Metas',ve('metas')],['marketing','mega','Marketing',ve('marketing')],['contratos','doc','Contratos',ve('contratos')],['chamados','chat','Chamados',ve('chamados')],['contas','wal','Contas',ve('financeiro')],['dre','chart','DRE',ve('financeiro')],['usuarios','users',adm()?'Usuários':'Clientes',adm()||ve('clientes')],['acessos','gear','Configurações',adm()]].filter(x=>x[3]);
 const ativo = () => S.open||S.tab==='imoveis' ? 'contratos' : ({agenda:'inicio',docs:'acessos',mensagens:'acessos',whatsapp:'acessos'})[S.tab] || S.tab;
 /* endereços antigos continuam valendo (#contratos:chamados, #pessoas…); vendas cai no Início */
 function rota(h){ const [t,s]=String(h||'').split(/[:-]/);
   if(t==='chamados' || s==='chamados') return ['chamados']; if(t==='pessoas'||t==='clientes') return ['usuarios','c']; if(t==='ativos') return ['contratos','ativos']; if(t==='dashboard') return ['indicadores'];
   if(['captacoes','lancamentos','negocios'].includes(t) || s==='comercial') return ['inicio']; if(t==='contratos') return ['contratos',['contratos','desoc','ativos'].includes(s)?s:'ativos'];
-  return [['inicio','indicadores','imoveis','usuarios','acessos','agenda','docs','mensagens','whatsapp','contas','dre'].includes(t)?t:'inicio']; }
-const podeIr = t => ({contratos:ve('contratos'),imoveis:ve('contratos'),chamados:ve('chamados'),indicadores:ve('indicadores'),usuarios:adm()||ve('clientes'),acessos:adm(),contas:ve('financeiro'),dre:ve('financeiro')})[t]!==false;
+  return [['inicio','indicadores','imoveis','usuarios','acessos','agenda','docs','mensagens','whatsapp','contas','dre','metas','marketing'].includes(t)?t:'inicio']; }
+const podeIr = t => ({contratos:ve('contratos'),imoveis:ve('contratos'),chamados:ve('chamados'),indicadores:ve('indicadores'),usuarios:adm()||ve('clientes'),acessos:adm(),contas:ve('financeiro'),dre:ve('financeiro'),metas:ve('metas'),marketing:ve('marketing')})[t]!==false;
 window.irPara = function(t, sec){ let [a,b]=rota(sec?t+':'+sec:t); if(!podeIr(a)){ a='inicio'; b=null; }
   Object.assign(S,{tab:a, sec:a==='contratos'?b:null, open:null, chTeam:null, capOpen:null, imvOpen:null, negOpen:null, nvq:'', ftb:'resumo'}); Object.assign(U,{v:'lista',cf:'',er:'',ed:null,aj:false}); if(a==='usuarios') U.tb=b||'e';
   try{ history.replaceState(null,'','#'+a+(b&&a==='contratos'?'-'+b:'')); }catch(_){ } render(); window.scrollTo(0,0); };
@@ -282,7 +284,7 @@ function limpa(raiz){ if(!raiz) return; const w=document.createTreeWalker(raiz,N
 function menu(){
   const a=ativo(), n=chAb().filter(h=>h.status==='aberto').length, M=MENU(), bt=([k,i,t])=>`<button data-ir="${k}" ${k===a?'aria-current="page"':''}>${ic(i,20)}<span>${t}</span>${k==='chamados'&&n?`<b class="bg" aria-label="${n} novos">${n}</b>`:''}</button>`;
   topEl.hidden=false; topEl.className='lado';
-  topEl.innerHTML=`<div class="lado-m">${marca()}</div><nav aria-label="Principal">${M.map(bt).join('')}${adm()?`<div class="breve"><small>Próximas etapas</small>${BREVE.map(([i,t])=>`<span>${ic(i,20)}${t}</span>`).join('')}</div>`:''}</nav>
+  topEl.innerHTML=`<div class="lado-m">${marca()}</div><nav aria-label="Principal">${M.map(bt).join('')}</nav>
     <div class="eu"><button class="av" ${adm()?'data-ir="acessos" aria-label="Configurações" title="Configurações"':'disabled'}>${esc(pri(S.me.nome)[0]||'')}</button><span class="eu-t"><strong>${esc(pri(S.me.nome))}</strong><span>${nomePerfil(S.me)}</span></span><button data-sair="1" aria-label="Sair" title="Sair">${ic('out',20)}</button></div>`;
   let r=document.getElementById('rodape'); if(!r){ r=document.createElement('nav'); r.id='rodape'; r.setAttribute('aria-label','Principal'); document.body.append(r); }
   r.hidden=false; const T=M.filter(x=>x[0]!=='acessos'), g=['inicio','contratos','chamados','contas'], fixos=T.length>5?T.filter(x=>g.includes(x[0])):T; r.innerHTML=fixos.map(bt).join('')+(T.length>5?`<button data-nvmais="1" ${fixos.some(x=>x[0]===a)?'':'aria-current="page"'}>${ic('mais',20)}<span>Mais</span></button>`:'');
@@ -306,7 +308,7 @@ render = function(){
   const gav=layer.querySelector('aside.drawer[aria-label^="Contrato "]');
   if(c){ w.innerHTML=''; w.append(ficha(c,gav)); } if(gav) gav.closest('.ov').remove();
   if(!c){
-    if(S.tab==='inicio') tela(inicio()); else if(S.tab==='chamados') tela(chamados()); else if(S.tab==='indicadores') tela(indicadores()); else if(S.tab==='usuarios') tela(usuarios()); else if(S.tab==='contas'&&window.FIN) tela(FIN.contas()); else if(S.tab==='dre'&&window.FIN) tela(FIN.dre());
+    if(S.tab==='inicio') tela(inicio()); else if(S.tab==='chamados') tela(chamados()); else if(S.tab==='indicadores') tela(indicadores()); else if(S.tab==='usuarios') tela(usuarios()); else if(S.tab==='contas'&&window.FIN) tela(FIN.contas()); else if(S.tab==='dre'&&window.FIN) tela(FIN.dre()); else if(S.tab==='metas'&&window.GES) tela(GES.metas()); else if(S.tab==='marketing'&&window.GES) tela(GES.marketing());
     else if(S.tab==='contratos' && S.sec==='ativos') tela(contratos());
     else if(S.tab==='contratos'){ const sec=document.getElementById('sec-'+S.sec); w.innerHTML=''; if(sec){ sec.removeAttribute('style'); const h=sec.querySelector('.head'), p=h&&h.querySelector('p'), tx=S.sec==='desoc'?'Do aviso de saída até a entrega das chaves.':p?p.textContent:''; if(h) h.remove(); w.innerHTML=cabeca('Contratos',tx,`<button class="btn pri" data-nvct="1">${ic('plus',18)}Novo contrato</button>`)+subCt(); w.append(sec); } }
     else if(S.tab==='imoveis'){ const h=w.querySelector('.head'), sg=w.querySelector('.seg-b'); if(h) h.remove(); if(sg) sg.remove(); w.insertAdjacentHTML('afterbegin',cabeca('Contratos','Carteira de imóveis. Escolha um disponível para iniciar um contrato.','<button class="btn pri" data-newimv="1">'+ic('plus',18)+'Cadastrar imóvel</button>')+subCt()); w.querySelectorAll('.pill').forEach(x=>{ if(/^(Venda|Locação|Venda e locação)$/.test(x.textContent)) x.remove(); }); }
@@ -316,7 +318,7 @@ render = function(){
   }
   limpa(app); limpa(layer); document.querySelectorAll('#app [placeholder],#layer [placeholder]').forEach(x=>{ if(EM1.test(x.placeholder)) x.placeholder=x.placeholder.replace(EMO,''); });
   w.querySelectorAll('.abas,.fs').forEach(x=>{ const a=x.querySelector('[aria-pressed=true]'); if(a) x.scrollLeft=a.offsetLeft-x.offsetLeft-60; });
-  const v=[S.tab,S.sec,S.open,S.ftb,U.v,U.id,S.ind,(window.FIN||{}).aba].join(); if(v===vista) window.scrollTo(0,y); vista=v;
+  const v=[S.tab,S.sec,S.open,S.ftb,U.v,U.id,S.ind,(window.FIN||{}).aba,(window.GES||{}).vista].join(); if(v===vista) window.scrollTo(0,y); vista=v;
   const nd=layer.querySelector('.drawer'); if(nd && cy) nd.scrollTop=cy;
   if(foco && !(document.activeElement&&document.activeElement.id===foco)){ const f=document.getElementById(foco); if(f && /^(nv-q|us-)/.test(foco)) f.focus(); }
 };
@@ -349,7 +351,7 @@ let marcou=false; const carregarV=carregar;
 carregar=async function(){ await carregarV.apply(this,arguments); if(S.me && !marcou){ marcou=true; try{ await q(sb.rpc('minha_entrada')); }catch(_){ } } };
 
 /* ---------- ações ---------- */
-const gravaPerfil=(uid,pf,tl)=>{ const ac={}; TELAS.forEach((x,k)=>{ if(x[0]==='financeiro'){ if(pf!=='adm' && tl[k]) ac.financeiro=tl[k]===2?'edita':'ver'; } else if(pf!=='adm' && !tl[k]) ac[x[0]]=false; }); if(ac.clientes===false) ac.pessoas=false; ac.perfil=pf; return q(sb.rpc('admin_perfil_equipe',{p_user:uid,p_papel:pf==='adm'?'admin':'corretor',p_acessos:ac})); };
+const gravaPerfil=(uid,pf,tl)=>{ const ac={}; TELAS.forEach((x,k)=>{ if(FECHADAS[x[0]]){ if(pf!=='adm' && tl[k]) ac[x[0]]=tl[k]===2?'edita':'ver'; } else if(pf!=='adm' && !tl[k]) ac[x[0]]=false; }); if(ac.clientes===false) ac.pessoas=false; ac.perfil=pf; return q(sb.rpc('admin_perfil_equipe',{p_user:uid,p_papel:pf==='adm'?'admin':'corretor',p_acessos:ac})); };
 async function senhaEquipe(u,nome,tel,papel,nova){ const s=senhaNova(); await q(sb.rpc('admin_salvar_equipe',{p_nome:nome,p_tel:tel,p_senha:s,p_papel:papel})); U.pr={nome,tel,senha:s,nova,equipe:true};
   const n=u||(await q(sb.from('equipe').select('user_id,telefone'))).find(x=>cel(x.telefone)===cel(tel)); if(!n) throw new Error('O acesso foi criado, mas a ficha não apareceu. Atualize a página.'); await q(sb.rpc('admin_pedir_troca',{p_user:n.user_id})); return n; }
 const pare=e=>{ e.preventDefault(); e.stopImmediatePropagation(); };
@@ -376,7 +378,7 @@ document.addEventListener('click',e=>{
   const u=time().find(x=>x.user_id===U.id);
   if(d.usedpf){ pare(e); U.ed={pf:d.usedpf,t:PERFIS[d.usedpf][2].slice()}; return render(); }
   if(d.usaj){ pare(e); U.aj=!U.aj; return render(); }
-  if(d.ustl){ pare(e); const ed=U.ed||{pf:perfilDe(u),t:TELAS.map(x=>nivel(x[0],u))}, t=ed.t.slice(); if(d.ustl==='4+') t[4]=t[4]===2?1:2; else t[+d.ustl]=t[+d.ustl]?0:1; const ig=Object.keys(PERFIS).find(k=>k!=='adm'&&k!=='soc'&&PERFIS[k][2].join()===t.join()); U.ed={pf:ig||'x',t}; return render(); }
+  if(d.ustl){ pare(e); const ed=U.ed||{pf:perfilDe(u),t:TELAS.map(x=>nivel(x[0],u))}, t=ed.t.slice(); if(d.ustl.endsWith('+')){ const k=parseInt(d.ustl); t[k]=t[k]===2?1:2; } else t[+d.ustl]=t[+d.ustl]?0:1; const ig=Object.keys(PERFIS).find(k=>k!=='adm'&&k!=='soc'&&PERFIS[k][2].join()===t.join()); U.ed={pf:ig||'x',t}; return render(); }
   if(d.ussalva){ pare(e); const ed=U.ed; return acao(async()=>{ await gravaPerfil(d.ussalva,ed.pf,ed.t); U.ed=null; },'Permissões salvas'); }
   if(d.ussen){ pare(e); if(U.cf!=='s'){ U.cf='s'; return render(); } return acao(async()=>{ await senhaEquipe(u,u.nome,u.telefone,u.papel,true); Object.assign(U,{v:'pronto',cf:''}); }); }
   if(d.usbl){ pare(e); if(!u.bloqueado && U.cf!=='b'){ U.cf='b'; return render(); } return acao(async()=>{ await q(sb.rpc('admin_bloquear_equipe',{p_user:u.user_id,p_bloquear:!u.bloqueado})); U.cf=''; },u.bloqueado?'Acesso liberado':'Acesso bloqueado'); }
@@ -408,6 +410,6 @@ document.addEventListener('submit',e=>{ const f=e.target;
 },true);
 
 /* peças usadas pelo financeiro.js */
-window.NV={ic,chip,item,cabeca,abas,num_,plur,MES,hoje0,dia,falta,dm,isoD,norm,vBR,nBR,cent,pctBR,ve,nivel,adm,pare,ativos,parte,onde,desoc};
+window.NV={P:id=>P(id),reajuste,cel,esc,ic,chip,item,cabeca,abas,num_,plur,MES,hoje0,dia,falta,dm,isoD,norm,vBR,nBR,cent,pctBR,ve,nivel,adm,pare,ativos,parte,onde,desoc};
 if(S.me) carregar().then(render).catch(falha); else if(document.getElementById('login')) loginRender();
 })();
